@@ -1,11 +1,9 @@
 import base64
 import json
 import os
-import sys
 import time
 import re
 import datetime
-import requests
 import inputstreamhelper
 from html import unescape
 from email.utils import parsedate
@@ -23,8 +21,6 @@ from resources.lib.globals import G
 
 
 def show_root_menu():
-    xbmcgui.Window(10000).clearProperty('la7_search_url')
-
     """ Show the plugin root menu """
     li_style = xbmcgui.ListItem('[B]' + G.LANGUAGE(32002) + '[/B]', offscreen=True)
     li_style.setArt({'thumb': os.path.join(G.THUMB_PATH, 'direttalivela7.jpg'), 'fanart': G.FANART_PATH})
@@ -32,30 +28,30 @@ def show_root_menu():
     li_style = xbmcgui.ListItem('[B]' + G.LANGUAGE(32009) + '[/B]', offscreen=True)
     li_style.setArt({'thumb': os.path.join(G.THUMB_PATH, 'direttalivela7cinema.jpg'), 'fanart': G.FANART_PATH})
     add_directory_item_nodup({"mode": "diretta_la7cinema"}, li_style, folder=False, is_live=True)
-    li_style = xbmcgui.ListItem('[B]' + G.LANGUAGE(32011) + '[/B]', offscreen=True)
-    li_style.setArt({'thumb': os.path.join(G.THUMB_PATH, 'direttalivela7eventi.jpg'), 'fanart': G.FANART_PATH})
-    add_directory_item_nodup({"mode": "diretta_la7eventi"}, li_style, folder=False, is_live=True)
     li_style = xbmcgui.ListItem('[B]' + G.LANGUAGE(32001) + '[/B]', offscreen=True)
     li_style.setArt({'thumb': os.path.join(G.THUMB_PATH, 'rivedila7.jpg'), 'fanart': G.FANART_PATH})
     add_directory_item_nodup({"mode": "rivedi_la7"}, li_style)
     li_style = xbmcgui.ListItem('[B]' + G.LANGUAGE(32004) + '[/B]', offscreen=True)
     li_style.setArt({'thumb': os.path.join(G.THUMB_PATH, 'direttalivela7cinema.jpg'), 'fanart': G.FANART_PATH})
     add_directory_item_nodup({"mode": "rivedi_la7cinema"}, li_style)
-    li_style = xbmcgui.ListItem('[B]' + G.LANGUAGE(32010) + '[/B]', offscreen=True)
-    li_style.setArt({'thumb': os.path.join(G.THUMB_PATH, 'la7prime.jpg'), 'fanart': G.FANART_PATH})
-    add_directory_item_nodup({"mode": "la7_prime"}, li_style)
     li_style = xbmcgui.ListItem('[B]' + G.LANGUAGE(32007) + '[/B]', offscreen=True)
     li_style.setArt({'thumb': os.path.join(G.THUMB_PATH, 'tgmeteo.jpg'), 'fanart': G.FANART_PATH})
     add_directory_item_nodup({"mode": "tg_meteo"}, li_style)
     li_style = xbmcgui.ListItem('[B]' + G.LANGUAGE(32006) + '[/B]', offscreen=True)
     li_style.setArt({'thumb': os.path.join(G.THUMB_PATH, 'programmi.jpg'), 'fanart': G.FANART_PATH})
     add_directory_item_nodup({"mode": "tutti_programmi"}, li_style)
+    li_style = xbmcgui.ListItem('[B]' + G.LANGUAGE(32010) + '[/B]', offscreen=True)
+    li_style.setArt({'thumb': os.path.join(G.THUMB_PATH, 'film.jpg'), 'fanart': G.FANART_PATH})
+    add_directory_item_nodup({"mode": "film"}, li_style)
+    li_style = xbmcgui.ListItem('[B]' + G.LANGUAGE(32020) + '[/B]', offscreen=True)
+    li_style.setArt({'thumb': os.path.join(G.THUMB_PATH, 'documentari.jpg'), 'fanart': G.FANART_PATH})
+    add_directory_item_nodup({"mode": "documentari"}, li_style)
     li_style = xbmcgui.ListItem('[B]' + G.LANGUAGE(32008) + '[/B]', offscreen=True)
     li_style.setArt({'thumb': os.path.join(G.THUMB_PATH, 'podcast.jpg'), 'fanart': G.FANART_PATH})
     add_directory_item_nodup({"mode": "podcast"}, li_style)
     li_style = xbmcgui.ListItem('[B]' + G.LANGUAGE(32012) + '[/B]', offscreen=True)
-    li_style.setArt({'thumb': os.path.join(G.THUMB_PATH, 'cerca.png'), 'fanart': G.FANART_PATH})
-    add_directory_item_nodup({"mode": "cerca_la7"}, li_style)
+    li_style.setArt({'thumb': os.path.join(G.THUMB_PATH, 'cerca.jpg'), 'fanart': G.FANART_PATH})
+    add_directory_item_nodup({"mode": "cerca_la7"}, li_style, folder=False)
 
     xbmcplugin.endOfDirectory(handle=G.PLUGIN_HANDLE, succeeded=True)
 
@@ -143,12 +139,12 @@ def get_drm_token(endpoint, content_id, content_type):
         'origin': G.HEADERS_SET['origin'],
         'referer': G.HEADERS_SET['referer'],
     }
-    params = {'id': content_id, 'contentType': content_type, 'v': str(int(time.time() * 1000))}
-    response = requests.get(endpoint or G.URL_DRM_TOKEN, params=params, headers=headers_tok).json()
+    params = urllib.parse.urlencode({'id': content_id, 'contentType': content_type, 'v': str(int(time.time() * 1000))})
+    response = json.loads(urlopen(Request((endpoint or G.URL_DRM_TOKEN) + '?' + params, headers=headers_tok)).read().decode())
     return response.get('preAuthToken') or response.get('token') or response.get('auth')
 
 
-def play_drm(mpdurl, pre_auth_token, titolo=''):
+def play_drm(mpdurl, pre_auth_token, titolo='', plot=''):
     headers_lic = {
         'host': G.HEADERS_SET['host_license'],
         'user-agent': G.HEADERS_SET['user-agent'],
@@ -170,7 +166,7 @@ def play_drm(mpdurl, pre_auth_token, titolo=''):
         listitem = xbmcgui.ListItem(offscreen=True)
         listitem.setPath(mpdurl)
         if titolo:
-            listitem.setInfo('video', {'plot': titolo, 'title': titolo})
+            listitem.setInfo('video', {'plot': plot or titolo, 'title': titolo})
         listitem.setProperty("inputstream", is_helper.inputstream_addon)
         listitem.setProperty("inputstream.adaptive.manifest_type", G.DRM_PROTOCOL)
         listitem.setProperty("inputstream.adaptive.license_type", G.DRM)
@@ -181,17 +177,14 @@ def play_drm(mpdurl, pre_auth_token, titolo=''):
         xbmcplugin.endOfDirectory(G.PLUGIN_HANDLE, succeeded=False)
 
 
-def play_dirette(url, live):
+def play_dirette(url):
     xbmc.log('PLAY DIRETTE', xbmc.LOGINFO)
     #xbmc.log('PAGE DIRETTE-----: '+str(url),xbmc.LOGINFO)
 
     try:
         player = next_flight_data(get_html(url))
-        if url == G.URL_LIVE_LA7EVENTI:
-            mpdurl = G.URL_MPD_LA7EVENTI
-        else:
-            # "mainLiveUrl": "<dash .mpd>|<hls .m3u8>"
-            mpdurl = json_string(player, 'mainLiveUrl').split('|')[0].strip()
+        # "mainLiveUrl": "<dash .mpd>|<hls .m3u8>"
+        mpdurl = json_string(player, 'mainLiveUrl').split('|')[0].strip()
         pre_auth_token = get_drm_token(json_string(player, 'drmTokenEndpoint'), json_string(player, 'drmContentId'), 'LIVE')
     except Exception as e:
         xbmc.log('EXCEP DIRETTA: ' + str(e), xbmc.LOGINFO)
@@ -204,14 +197,10 @@ def play_dirette(url, live):
         return
 
     titolo_diretta = ''
-    if live:
-        if url == G.URL_LIVE_LA7:
-            titolo_diretta = titolo_in_onda(G.URL_RIVEDILA7)
-        elif url == G.URL_LIVE_LA7CINEMA:
-            titolo_diretta = titolo_in_onda(G.URL_RIVEDILA7CINEMA)
-        elif url == G.URL_LIVE_LA7EVENTI:
-            titolo_diretta = 'LA7 Eventi Live'
-        #xbmc.log('TITOLO DIRETTA-----: '+str(titolo_diretta),xbmc.LOGINFO)
+    if url == G.URL_LIVE_LA7:
+        titolo_diretta = titolo_in_onda(G.URL_RIVEDILA7)
+    elif url == G.URL_LIVE_LA7CINEMA:
+        titolo_diretta = titolo_in_onda(G.URL_RIVEDILA7CINEMA)
 
     play_drm(mpdurl, pre_auth_token, titolo_diretta)
 
@@ -228,7 +217,7 @@ def play_video_la7play(html):
         nome = remote_url.lstrip('/').split('/')[-1]
         mpdurl = json_string(player, 'hostnameCdnDrm').rstrip('/') + '/' + nome + '/DASH/' + nome + '.mpd'
         pre_auth_token = get_drm_token(json_string(player, 'drmTokenEndpoint'), json_string(player, 'drmContentId'), 'VOD')
-        play_drm(mpdurl, pre_auth_token, G.TITOLO)
+        play_drm(mpdurl, pre_auth_token, G.TITOLO, G.PLOT)
         return None
 
     # stesso schema del player del sito: <cdn>/local/hls/,<file1>,<file2>,.mp4.urlset/master.m3u8
@@ -245,48 +234,31 @@ def play_video_la7play(html):
     return cdn + '/local/hls/,' + files + ',.mp4.urlset/master.m3u8'
 
 
-def play_video(page_video, live):
-    xbmc.log('PLAY VIDEO', xbmc.LOGINFO)
-    #xbmc.log('PAGE VIDEO-----: '+str(page_video),xbmc.LOGINFO)
+def descrizione_pagina(html):
+    # trama della pagina video di la7play.it (meta og:description)
+    m = re.search(r'<meta property="og:description" content="([^"]*)"', html)
+    return unescape(m.group(1)).strip() if m else ''
 
-    # regex1 = 'vS = "(.*?)"'
-    regex2 = r'\.net/i/.*?content/(.*?)(?:\.mp4)'
-    regex3 = 'm3u8: "(.*?)"'
-    # regex4 = '  <iframe src="(.*?)"'
+
+def play_video(page_video):
+    xbmc.log('PLAY VIDEO', xbmc.LOGINFO)
 
     req = Request(page_video, headers={'user-agent': G.HEADERS_SET['user-agent']})
-    page = urlopen(req).read()
-    html = page.decode('utf-8', errors='ignore')
+    html = urlopen(req).read().decode('utf-8', errors='ignore')
+    if not G.PLOT:
+        G.PLOT = descrizione_pagina(html)
     if 'self.__next_f.push' in html:
         link_video = play_video_la7play(html)
         if link_video is None:
             return
-    elif live:
-        return
-        # if re.findall(regex1, html):
-        # xbmc.log('REGEX1-----: '+str(re.findall(regex1, html)),xbmc.LOGINFO)
-        #     link_video = re.findall(regex1, html)[0]
     else:
-        if re.findall(regex2, html):
-            # xbmc.log('REGEX2-----: '+str(re.findall(regex2, html)),xbmc.LOGINFO)
-            link_video = 'https://awsvodpkg.iltrovatore.it/local/hls/,/content/' + re.findall(regex2, html)[0] + '.mp4.urlset/master.m3u8'
-            # xbmc.log('LINK2-----: '+str(link_video),xbmc.LOGINFO)
-        # elif re.findall(regex5, html) or re.findall(regex5, html):
-        #     xbmc.log('REGEX5-----: '+str(re.findall(regex5, html)),xbmc.LOGINFO)
-        #     link_video = 'https://awsvodpkg.iltrovatore.it/local/hls/,/content/' + re.findall(regex5, html)[0] + '_1.mp4.urlset/master.m3u8'
-        #     xbmc.log('LINK5-----: '+str(link_video),xbmc.LOGINFO)
-        elif re.findall(regex3, html):
-            # xbmc.log('REGEX3-----: '+str(re.findall(regex3, html)),xbmc.LOGINFO)
-            link_video = re.findall(regex3, html)[0]
-            # xbmc.log('LINK3-----: '+str(link_video),xbmc.LOGINFO)
-        # video .mp4 dal Cerca
-        elif re.findall(r'mp4["\']?\s*:\s*["\'](https?://[^"\']+\.mp4)["\']', html):
-            link_video = re.findall(r'mp4["\']?\s*:\s*["\'](https?://[^"\']+\.mp4)["\']', html)[0]
-
+        # pagine del vecchio formato (TG Digital su tg.la7.it)
+        match = re.findall(r'\.net/i/.*?content/(.*?)(?:\.mp4)', html)
+        if match:
+            link_video = 'https://awsvodpkg.iltrovatore.it/local/hls/,/content/' + match[0] + '.mp4.urlset/master.m3u8'
         else:
-            # xbmc.log('DECODIFICA DRM',xbmc.LOGINFO)
-            play_dirette(page_video, False)
-            return
+            match = re.findall('m3u8: "(.*?)"', html)
+            link_video = match[0] if match else ''
 
     listitem = xbmcgui.ListItem(G.TITOLO, offscreen=True)
     listitem.setInfo('video', {'Title': G.TITOLO})
@@ -306,10 +278,6 @@ def play_video(page_video, live):
     xbmcplugin.setResolvedUrl(G.PLUGIN_HANDLE, True, listitem)
 
 
-GIORNI_SETTIMANA = ['Lunedì', 'Martedì', 'Mercoledì', 'Giovedì', 'Venerdì', 'Sabato', 'Domenica']
-MESI = ['Gennaio', 'Febbraio', 'Marzo', 'Aprile', 'Maggio', 'Giugno', 'Luglio', 'Agosto', 'Settembre', 'Ottobre', 'Novembre', 'Dicembre']
-
-
 def rivedi(url, thumb):
     giorni = guida_tv(url)
     # xbmc.log('GIORNO----------: '+str(giorni),xbmc.LOGINFO)
@@ -319,8 +287,8 @@ def rivedi(url, thumb):
             continue
         data = giorno['@attributes']['data']
         giorno_num, mese, anno = [int(x) for x in data.split('-')]
-        date_row_week = GIORNI_SETTIMANA[datetime.date(anno, mese, giorno_num).weekday()]
-        liStyle = xbmcgui.ListItem(date_row_week + " " + str(giorno_num) + " " + MESI[mese - 1], offscreen=True)
+        date_row_week = xbmc.getLocalizedString(11 + datetime.date(anno, mese, giorno_num).weekday())
+        liStyle = xbmcgui.ListItem(date_row_week + " " + str(giorno_num) + " " + xbmc.getLocalizedString(20 + mese), offscreen=True)
         liStyle.setArt({'thumb': os.path.join(G.THUMB_PATH, thumb), 'fanart': G.FANART_PATH})
         add_directory_item_nodup({"mode": G.MODE, "giorno": data}, liStyle)
     xbmcplugin.endOfDirectory(handle=G.PLUGIN_HANDLE, succeeded=True)
@@ -350,42 +318,9 @@ def rivedi_giorno(url):
     xbmcplugin.endOfDirectory(handle=G.PLUGIN_HANDLE, succeeded=True)
 
 
-def process_program_data(dati, config):
-    if dati.find('a') is None:
-        return
-    url_trovato = dati.a.get('href').strip()
-    # xbmc.log('URL--------: '+str(url_trovato),xbmc.LOGINFO)
-    if url_trovato not in config['exclusions']:
-        url_trovato = config['mappings'].get(url_trovato, url_trovato)
-        titolo = ''
-        if dati.find('div', class_='titolo'):
-            titolo = dati.find('div', class_='titolo').text.strip()
-        if titolo == '':
-            titolo = url_trovato.lstrip('/').replace('-', ' ').upper()
-        # xbmc.log('TITLE1-----: '+str(titolo),xbmc.LOGINFO)
-        liStyle = xbmcgui.ListItem(titolo, offscreen=True)
-        link = G.URL_BASE + url_trovato
-        # xbmc.log('LINK-----: '+str(link),xbmc.LOGINFO)
-        if len(dati) > 0:
-            try:
-                thumb = dati.find('div', class_='image-bg lozad').get('data-background-image')
-            except Exception as e:
-                e = sys.exc_info()[0]
-                xbmc.log('EXCEP THUMB1: ' + str(e), xbmc.LOGINFO)
-                thumb = ''
-            if thumb:
-                liStyle.setArt({'thumb': thumb})
-            else:
-                xbmc.log('NO THUMB1', xbmc.LOGINFO)
-        liStyle.setArt({'fanart': G.FANART_PATH})
-        add_directory_item_nodup({"mode": G.MODE, "link": link}, liStyle, titolo)
-
-        if titolo not in G.LIST_PROGRAMMI:
-            G.LIST_PROGRAMMI.append(titolo)
-
-def gql_query(query_hash, variables=None):
+def gql_query(query_hash, variables=None, base=None):
     # API GraphQL di la7play.it (query persistite): /api/gql/<hash>/<variabili JSON in base64url>
-    url = G.URL_GQL + query_hash
+    url = (base or G.URL_GQL) + query_hash
     if variables:
         js = json.dumps(variables, sort_keys=True, separators=(',', ':'), ensure_ascii=False)
         url += '/' + base64.urlsafe_b64encode(js.encode('utf8')).decode().rstrip('=')
@@ -397,18 +332,16 @@ def programmi_lettera():
     data = gql_query(G.GQL_TUTTI_PROGRAMMI)
     programmi = (data.get('graphqlTuttiProgrammi') or {}).get('results') or []
 
-    config_path = os.path.join(os.path.dirname(__file__), 'config.json')
-    with open(config_path, 'r') as config_file:
-        config = json.load(config_file)
-
     for programma in programmi:
-        if programma.get('pathname') in config['exclusions'] or not programma.get('properti'):
+        if not programma.get('properti'):
             continue
         titolo = programma.get('titolo', '').strip()
         liStyle = xbmcgui.ListItem(titolo, offscreen=True)
         thumb = (programma.get('img') or '').split('||')[0]
         if thumb:
-            liStyle.setArt({'thumb': thumb})
+            # stessa immagine in versione verticale (la misura e' nell'URL)
+            thumb = thumb.replace('/img/1280x720.', '/img/600x800.')
+            liStyle.setArt({'thumb': thumb, 'poster': thumb})
         liStyle.setArt({'fanart': G.FANART_PATH})
         plot = unescape(re.sub(r'<[^>]+>', '', programma.get('occhiello') or '')).strip()
         liStyle.setInfo('video', {'plot': plot})
@@ -417,24 +350,7 @@ def programmi_lettera():
         G.LIST_PROGRAMMI.append(titolo)
 
     xbmcplugin.addSortMethod(G.PLUGIN_HANDLE, xbmcplugin.SORT_METHOD_LABEL_IGNORE_FOLDERS)
-    xbmcplugin.endOfDirectory(handle=G.PLUGIN_HANDLE, succeeded=True)
-
-
-def programmi_la7prime():
-    titolo = 'Tutti i Film'
-    liStyle = xbmcgui.ListItem(titolo, offscreen=True)
-    link = G.URL_FILM
-    thumb = os.path.join(G.THUMB_PATH, 'film.jpg')
-    liStyle.setArt({'thumb': thumb, 'fanart': G.FANART_PATH})
-    add_directory_item_nodup({"mode": G.MODE, "link": link}, liStyle, titolo)
-
-    titolo = 'Non Classificati'
-    liStyle = xbmcgui.ListItem(titolo, offscreen=True)
-    link = 'non classificati'
-    thumb = os.path.join(G.THUMB_PATH, 'filmfiction.jpg')
-    liStyle.setArt({'thumb': thumb, 'fanart': G.FANART_PATH})
-    add_directory_item_nodup({"mode": G.MODE, "link": link}, liStyle, titolo)
-
+    xbmcplugin.setContent(G.PLUGIN_HANDLE, 'tvshows')
     xbmcplugin.endOfDirectory(handle=G.PLUGIN_HANDLE, succeeded=True)
 
 
@@ -552,13 +468,6 @@ def programmi_lettera_tg_meteo():
     liStyle.setArt({'thumb': thumb, 'fanart': G.FANART_PATH})
     add_directory_item_nodup({"mode": G.MODE, "link": link}, liStyle, titolo)
 
-    titolo = 'Edicola'
-    liStyle = xbmcgui.ListItem(titolo, offscreen=True)
-    link = 'omnibus edicola'
-    thumb = os.path.join(G.THUMB_PATH, 'omnibusnews.jpg')
-    liStyle.setArt({'thumb': thumb, 'fanart': G.FANART_PATH})
-    add_directory_item_nodup({"mode": G.MODE, "link": link}, liStyle, titolo)
-
     titolo = 'Omnibus Meteo'
     liStyle = xbmcgui.ListItem(titolo, offscreen=True)
     link = 'omnibus meteo'
@@ -566,65 +475,47 @@ def programmi_lettera_tg_meteo():
     liStyle.setArt({'thumb': thumb, 'fanart': G.FANART_PATH})
     add_directory_item_nodup({"mode": G.MODE, "link": link}, liStyle, titolo)
 
-    titolo = 'Meteo della Sera'
-    liStyle = xbmcgui.ListItem(titolo, offscreen=True)
-    link = 'meteo della sera'
-    thumb = os.path.join(G.THUMB_PATH, 'meteodellasera.jpg')
-    liStyle.setArt({'thumb': thumb, 'fanart': G.FANART_PATH})
-    add_directory_item_nodup({"mode": G.MODE, "link": link}, liStyle, titolo)
-
     xbmcplugin.endOfDirectory(handle=G.PLUGIN_HANDLE, succeeded=True)
 
 
 def cerca_la7():
-    window = xbmcgui.Window(10000)
-    url = G.LINK
+    testo = G.LINK
 
-    # Se un video è appena terminato (Stop), riusa la ricerca salvata senza riaprire la tastiera
-    era_in_video = window.getProperty('la7_video_in_corso') == '1'
-    window.clearProperty('la7_video_in_corso')
-
-    if era_in_video:
-        url = window.getProperty('la7_search_url')
-
-    # Se non c'è URL (nuova ricerca dal menu principale), apre la tastiera
-    if not url:
+    # voce del menu (azione): tastiera e poi apertura dei risultati con indirizzo completo
+    if not testo:
         tastiera = xbmcgui.Dialog()
-        testo = tastiera.input("Ricerca nel sito", type=xbmcgui.INPUT_ALPHANUM)
-        if not testo:
-            xbmcplugin.endOfDirectory(handle=G.PLUGIN_HANDLE, succeeded=False)
-            return
-        url = G.URL_CERCA_LA7 + '?' + urllib.parse.urlencode({'query': testo})
-        window.setProperty('la7_search_url', url)
-    else:
-        window.setProperty('la7_search_url', url)
+        testo = tastiera.input(G.LANGUAGE(32015), type=xbmcgui.INPUT_ALPHANUM)
+        xbmcplugin.setResolvedUrl(G.PLUGIN_HANDLE, False, xbmcgui.ListItem(offscreen=True))  # niente da riprodurre
+        if testo:
+            xbmc.executebuiltin('Container.Update(%s)' % (G.PLUGIN_URL + '?' + urllib.parse.urlencode({'mode': 'cerca_la7', 'link': testo})))
+        return
 
-    # su la7play.it i risultati sono nel payload della pagina: {"groups":[{"contentType":..., "hits":[...]}]}
-    # la ricerca "tutti" restituisce anche i programmi, quella "video" i primi 20 video (non c'e' paginazione)
-    hits = []
+    # API di ricerca di la7play.it: i programmi solo nella prima pagina, i video paginati a 20 alla volta
+    hits, altre_pagine = [], False
     try:
-        for tipo in ('', 'video'):
-            data = json_object_at(next_flight_data(get_html(url + ('&type=' + tipo if tipo else ''))), '{"groups":')
-            for group in (data or {}).get('groups', []):
-                if group.get('contentType') == ('video' if tipo else 'property'):
+        for tipo in (('property', 'video') if G.PAGENUM == 0 else ('video',)):
+            data = gql_query(G.GQL_SEARCH, {'q': testo, 'page': G.PAGENUM + 1, 'pageSize': 20, 'filters': {'contentTypes': [tipo]}}, G.URL_GQL_SEARCH).get('siteSearch') or {}
+            for group in data.get('groups') or []:
+                if group.get('contentType') == tipo:
                     hits += group.get('hits') or []
+            if tipo == 'video':
+                altre_pagine = data.get('page', 1) < data.get('totalPages', 1)
     except Exception as e:
         xbmc.log(f'ERRORE RICERCA LA7: {str(e)}', xbmc.LOGERROR)
         xbmcplugin.endOfDirectory(handle=G.PLUGIN_HANDLE, succeeded=False)
         return
 
-    # Se non trova risultati: notifica e riapre subito la tastiera
+    # Se non trova risultati: notifica, torna indietro e rilancia la voce "Cerca" (riapre la tastiera)
     if not hits:
-        xbmcgui.Dialog().notification("Cerca La7", "La ricerca non ha prodotto risultati", xbmcgui.NOTIFICATION_INFO, 3000)
-        window.clearProperty('la7_search_url')
-        G.LINK = ""
-        cerca_la7()
+        xbmcgui.Dialog().notification(G.LANGUAGE(32012), G.LANGUAGE(32016), xbmcgui.NOTIFICATION_INFO, 3000)
+        xbmcplugin.endOfDirectory(handle=G.PLUGIN_HANDLE, succeeded=False)
+        xbmc.executebuiltin('RunPlugin(%s)' % (G.PLUGIN_URL + '?mode=cerca_la7'))
         return
 
     for hit in hits:
         if not hit.get('url'):
             continue
-        titolo = (hit.get('title') or '').strip() or "Senza titolo"
+        titolo = (hit.get('title') or '').strip() or G.LANGUAGE(32017)
         thumb = hit.get('imageUrl') or ''
         plot = (hit.get('excerpt') or '').strip()
 
@@ -657,53 +548,9 @@ def cerca_la7():
 
         add_directory_item_nodup({"mode": "cerca_la7", "play": G.URL_BASE_LA7PLAY + hit['url']}, liStyle, label, folder=False)
 
+    pagenext(altre_pagine)
     xbmcplugin.setContent(G.PLUGIN_HANDLE, 'episodes')
     xbmcplugin.endOfDirectory(handle=G.PLUGIN_HANDLE, succeeded=True)
-
-
-# PAGINA PRINCIPALE
-# esempio https://www.la7.it/tgla7 (senza "/rivedila7")
-def video_programma_landpage():
-    # xbmc.log('LINK GLOBAL_LAND------: '+str(G.LINK),xbmc.LOGINFO)
-
-    # ///// HOME /////
-    xbmcplugin.addDirectoryItem(handle=G.PLUGIN_HANDLE, url='', listitem=xbmcgui.ListItem("[B][COLOR blue]" + 'HOME' + "[/COLOR][/B]", offscreen=True))
-
-    if G.LINK == G.URL_BASE + '/faccia-a-faccia':
-        link_landpage = G.URL_BASE + '/facciaafaccia'
-        req = Request(link_landpage, headers={'user-agent': G.HEADERS_SET['user-agent']})
-    elif G.LINK == G.URL_BASE + '/boss-dei-comici':
-        link_landpage = G.URL_BASE + '/il-boss-dei-comici'
-        req = Request(link_landpage, headers={'user-agent': G.HEADERS_SET['user-agent']})
-    elif G.LINK == G.URL_BASE + '/laria-destate':
-        link_landpage = G.URL_BASE + '/lariadestate'
-        req = Request(link_landpage, headers={'user-agent': G.HEADERS_SET['user-agent']})
-    elif G.LINK == G.URL_BASE + '/tagada-doc':
-        link_landpage = G.URL_BASE + '/taga-doc'
-        req = Request(link_landpage, headers={'user-agent': G.HEADERS_SET['user-agent']})
-    else:
-        req = Request(G.LINK, headers={'user-agent': G.HEADERS_SET['user-agent']})
-    page = urlopen(req)
-    html = BeautifulSoup(page, 'html.parser')
-
-    # VIDEO INIZIALE
-    video_iniziale = html.find('div', class_='ultima_puntata')
-    #xbmc.log('DATI VIDEO INIZIALE------: '+str(video_iniziale),xbmc.LOGINFO)
-    if video_iniziale:
-        get_rows_video_landpage_preview(video_iniziale)
-
-    # PUNTATE    
-    if (html.findAll(text="puntate")) or (html.findAll(text="Guarda ora")) or (html.findAll(text="Tutti i film")):
-        # xbmc.log('TEST------: '+str(html.find('div',class_='home-block__content-inner')),xbmc.LOGINFO)
-        video_puntate_1r = html.find('div', class_='home-block__content-inner').select('div[class="item"]')
-        video_puntate_2r = html.find('section', class_='home-block home-block--oggi-striscia home-block--fixed').find_all('div', class_='item')
-        # xbmc.log('TEST------: '+str(video_puntate_2r),xbmc.LOGINFO)
-        if video_puntate_1r:
-            get_rows_video_landpage(video_puntate_1r)
-        if video_puntate_2r:
-            get_rows_video_landpage(video_puntate_2r)
-
-    xbmcplugin.setContent(G.PLUGIN_HANDLE, 'episodes')
 
 
 # PUNTATE DI UN PROGRAMMA su la7play.it, G.LINK = nome della property (es. "otto e mezzo")
@@ -722,8 +569,8 @@ def video_programma_la7play():
         link = G.URL_BASE_LA7PLAY + puntata['path']
         liStyle = xbmcgui.ListItem(titolo + data_puntata, offscreen=True)
         liStyle.setArt({'thumb': thumb, 'fanart': G.FANART_PATH})
-        liStyle.setInfo('video', {'plot': titolo})
-        add_directory_item_nodup({"mode": G.MODE, "play": link, "titolo": titolo + data_puntata, "thumb": thumb, "plot": titolo}, liStyle, titolo + data_puntata, folder=False)
+        liStyle.setInfo('video', {'plot': '[B]' + titolo + '[/B]'})
+        add_directory_item_nodup({"mode": G.MODE, "play": link, "titolo": titolo + data_puntata, "thumb": thumb}, liStyle, titolo + data_puntata, folder=False)
 
     if not puntate and G.PAGENUM == 0:
         xbmcgui.Dialog().ok(G.PLUGIN_NAME, G.LANGUAGE(32005))
@@ -734,176 +581,101 @@ def video_programma_la7play():
 
 
 # FILM su la7play.it (contenuti NodeEventoSingolo nella pagina)
+def timestamp_film(film):
+    # chiave di ordinamento: data di messa in onda, altrimenti di creazione
+    return (film.get('dataMessaInOnda') or film.get('created') or {}).get('timestamp') or 0
+
+
+def chiudi_elenco_film():
+    # l'ordine di default e' quello di inserimento (piu' recenti in alto); alfabetico e data restano scelte possibili
+    xbmcplugin.addSortMethod(G.PLUGIN_HANDLE, xbmcplugin.SORT_METHOD_UNSORTED)
+    xbmcplugin.addSortMethod(G.PLUGIN_HANDLE, xbmcplugin.SORT_METHOD_LABEL_IGNORE_FOLDERS)
+    xbmcplugin.addSortMethod(G.PLUGIN_HANDLE, xbmcplugin.SORT_METHOD_DATE)
+    xbmcplugin.setContent(G.PLUGIN_HANDLE, 'movies')
+    xbmcplugin.endOfDirectory(handle=G.PLUGIN_HANDLE, succeeded=True)
+
+
+def aggiungi_film(film, serie='', mostra_in_onda=True):
+    # elemento riproducibile di un film o documentario singolo (titolo, date, plot nel pannello)
+    titolo = (film.get('title') or '').strip()
+    if serie and serie.lower() not in titolo.lower():
+        titolo = serie + ' - ' + titolo  # es. "La furia e il frastuono - St. 1 Episodio 3"
+    video = film.get('uploadVideo') or {}
+    thumb = (video.get('cf_thumbnail_cover') or {}).get('url') or (video.get('thumbnailDefault') or {}).get('url') or ''
+    link = G.URL_BASE_LA7PLAY + film['path']
+    timestamp = (film.get('dataMessaInOnda') or film.get('created') or {}).get('timestamp')
+    data = time.strftime('%d.%m.%Y', time.localtime(timestamp)) if timestamp else ''
+    # testo del pannello informazioni dell'elenco: titolo e le due date
+    righe = ['[B]' + titolo + '[/B]']
+    ts = (film.get('dataMessaInOnda') or {}).get('timestamp')
+    if ts and mostra_in_onda:
+        righe.append(G.LANGUAGE(32013) + ': ' + time.strftime('%d.%m.%Y - %H:%M', time.localtime(ts)))
+    liStyle = xbmcgui.ListItem(titolo + ('[I] - (' + data + ')[/I]' if data else ''), offscreen=True)
+    liStyle.setArt({'thumb': thumb, 'poster': thumb, 'fanart': G.FANART_PATH})
+    liStyle.setInfo('video', {'plot': '\n'.join(righe)})
+    if data:
+        liStyle.setInfo('video', {'date': data})
+    add_directory_item_nodup({"mode": G.MODE, "play": link, "titolo": titolo, "thumb": thumb}, liStyle, titolo, folder=False)
+
+
 def video_film_la7play():
-    player = next_flight_data(get_html(G.LINK))
+    player = next_flight_data(get_html(G.URL_FILM))
     trovati = []
+    elementi = []
     for m in re.finditer(r'\{"__typename":"NodeEventoSingolo"', player):
         film = json.JSONDecoder().raw_decode(player, m.start())[0]
         if not film.get('path') or film.get('id') in trovati:
             continue
         trovati.append(film.get('id'))
-        titolo = (film.get('title') or '').strip()
-        video = film.get('uploadVideo') or {}
-        thumb = (video.get('cf_thumbnail_cover') or {}).get('url') or ''
-        link = G.URL_BASE_LA7PLAY + film['path']
-        liStyle = xbmcgui.ListItem(titolo, offscreen=True)
-        liStyle.setArt({'thumb': thumb, 'poster': thumb, 'fanart': G.FANART_PATH})
-        liStyle.setInfo('video', {'plot': titolo})
-        add_directory_item_nodup({"mode": G.MODE, "play": link, "titolo": titolo, "thumb": thumb, "plot": titolo}, liStyle, titolo, folder=False)
+        elementi.append(film)
 
-    xbmcplugin.addSortMethod(G.PLUGIN_HANDLE, xbmcplugin.SORT_METHOD_LABEL_IGNORE_FOLDERS)
-    xbmcplugin.setContent(G.PLUGIN_HANDLE, 'movies')
-    xbmcplugin.endOfDirectory(handle=G.PLUGIN_HANDLE, succeeded=True)
+    for film in sorted(elementi, key=timestamp_film, reverse=True):
+        aggiungi_film(film)
+    chiudi_elenco_film()
 
 
-# PAGINA SECONDARIA
-# esempio https://www.la7.it/tgla7/rivedila7 (con "/rivedila7")
+def documentari():
+    # pagina hub: i caroselli sono caricati dal browser con la query programsContentSlots
+    data = gql_query(G.GQL_CONTENT_SLOTS, {'path': G.PATH_DOCUMENTARI})
+    slots = ((data.get('route') or {}).get('entity') or {}).get('contentSlots') or []
+    ids, serie, elementi = [], [], []
+    for slot in slots:
+        for item in (slot.get('paginatedItems') or {}).get('items') or []:
+            tipo = item.get('__typename')
+            if tipo == 'NodeEventoSingolo' and item.get('path') and item.get('id') not in ids:
+                ids.append(item.get('id'))
+                elementi.append((item, ''))
+            elif tipo == 'NodeReplica':  # serie: le sue puntate entrano nello stesso elenco
+                nome = ((item.get('property') or {}).get('titolo') or '').strip()
+                if nome and nome.lower() not in serie:
+                    serie.append(nome.lower())
+                    puntate = gql_query(G.GQL_PUNTATE, {'property': nome.lower(), 'page': 1, 'pageSize': 20, 'stagione': None, 'sortDirection': 'DESC'})
+                    for ep in (puntate.get('filteredNodeReplicasListing') or {}).get('nodes') or []:
+                        if ep.get('path') and ep.get('id') not in ids:
+                            ids.append(ep.get('id'))
+                            elementi.append((ep, nome))
+    if not elementi:
+        xbmcgui.Dialog().ok(G.PLUGIN_NAME, G.LANGUAGE(32005))
+    for film, nome_serie in sorted(elementi, key=lambda e: timestamp_film(e[0]), reverse=True):
+        aggiungi_film(film, nome_serie, mostra_in_onda=False)
+    chiudi_elenco_film()
+
+
 def video_programma():
-    page = ''
-    first = None
-
-    if G.LINK == G.URL_FILM:
-        video_film_la7play()
-        return
     if not G.LINK.startswith('http'):
         video_programma_la7play()
         return
 
-    #xbmc.log('PAGENUM------: '+str(G.PAGENUM),xbmc.LOGINFO)
-    if (G.PAGENUM == 0):
-        video_programma_landpage()
-
-    if G.LINK != G.URL_TGDIGITAL:
-        #xbmc.log('LINK GLOBAL------: '+str(G.LINK),xbmc.LOGINFO)
-        req = Request(G.LINK + "/rivedila7", headers={'user-agent': G.HEADERS_SET['user-agent']})
-        try:
-            page = urlopen(req)
-        except Exception as e:
-            e = sys.exc_info()[0]
-            xbmc.log('EXCEP URL PAGINA SECONDARIA: ' + str(e), xbmc.LOGINFO)
-            if xbmcgui.Dialog().ok(G.PLUGIN_NAME, G.LANGUAGE(32005)):
-                xbmcplugin.endOfDirectory(G.PLUGIN_HANDLE, succeeded=False)
-                return
-        html = BeautifulSoup(page, 'html.parser')
-
-        # ///// SETTIMANA /////
-        if G.PAGENUM == 0:
-            xbmcplugin.addDirectoryItem(handle=G.PLUGIN_HANDLE, url='', listitem=xbmcgui.ListItem("[B][COLOR blue]" + 'SETTIMANA' + "[/COLOR][/B]", offscreen=True))
-
-            # FIRST VIDEO
-            if html.find('div', class_='ultima_puntata'):
-                first = html.find('div', class_='ultima_puntata')
-            elif html.find('div', class_='contenitoreUltimaReplicaLa7d'):
-                first = html.find('div', class_='contenitoreUltimaReplicaLa7d')
-            elif html.find('div', class_='contenitoreUltimaReplicaNoLuminosa'):
-                first = html.find('div', class_='contenitoreUltimaReplicaNoLuminosa')
-            else:
-                xbmc.log('NO FIRST VIDEO', xbmc.LOGINFO)
-                if xbmcgui.Dialog().ok(G.PLUGIN_NAME, G.LANGUAGE(32005)):
-                    xbmcplugin.endOfDirectory(G.PLUGIN_HANDLE, succeeded=False)
-                    return
-            titolo = first.find('div', class_='title_puntata').text.strip()
-            # xbmc.log('FIRST VIDEO----: '+str(titolo),xbmc.LOGINFO)
-            first_video(first, titolo, True)
-
-            # WEEK VIDEO
-            if html.findAll(text=" LA SETTIMANA"):
-                video_settimana = html.find('div', class_='home-block__content-carousel container-vetrina').find_all('div', class_='item')
-                # xbmc.log('LA SETTIMANA----: '+str(video_settimana),xbmc.LOGINFO)
-                if video_settimana:
-                    get_rows_video(video_settimana)
-            else:
-                xbmc.log('NO WEEK VIDEO', xbmc.LOGINFO)
-
-        # ///// ARCHIVIO /////
-        if (html.findAll(text="Puntate Cult")) or (html.findAll(text="Tutti i film")):
-            xbmcplugin.addDirectoryItem(handle=G.PLUGIN_HANDLE, url='', listitem=xbmcgui.ListItem("[B][COLOR blue]" + 'ARCHIVIO' + "[/COLOR][/B]", offscreen=True))
-            
-            if (G.LINK == G.URL_BASE + '/chi-sceglie-la-seconda-casa') or (G.LINK == G.URL_BASE + '/lingrediente-perfetto') or (G.LINK == G.URL_BASE + '/una-giornata-particolare'):
-                req2 = Request(G.LINK + "/rivedila7", headers={'user-agent': G.HEADERS_SET['user-agent']})
-            else:
-                req2 = Request(G.LINK + "/rivedila7/archivio?page=" + str(G.PAGENUM), headers={'user-agent': G.HEADERS_SET['user-agent']})
-            page2 = urlopen(req2)
-            html2 = BeautifulSoup(page2, 'html.parser')
-            video_archivio = html2.find('div', class_='view-content clearfix').find_all('div', class_='views-row')
-            if video_archivio:
-                get_rows_video(video_archivio)
-                page = html2.find('li', class_='pager-next')
-                pagenext(page)
-        else:
-            xbmc.log('NO ARCHIVIO VIDEO', xbmc.LOGINFO)
-
-    # TG DIGITAL
-    else:
-        req = Request(G.LINK + str(G.PAGENUM), headers={'user-agent': G.HEADERS_SET['user-agent']})
-        #xbmc.log('URL TGDIGITAL------: '+str(G.LINK + str(G.PAGENUM)),xbmc.LOGINFO)
-        page = urlopen(req)
-        html = BeautifulSoup(page, 'html.parser')
-        video_tgdigital = html.find('div', class_='article-container').find_all('div', class_='tgla7-news')
-        if video_tgdigital:
-            get_rows_video_tgdigital(video_tgdigital)
-            page = html.find('li', class_='pager-next').find('a')
-            pagenext(page)
+    # TG DIGITAL (tg.la7.it, pagine HTML)
+    req = Request(G.LINK + str(G.PAGENUM), headers={'user-agent': G.HEADERS_SET['user-agent']})
+    html = BeautifulSoup(urlopen(req), 'html.parser')
+    video_tgdigital = html.find('div', class_='article-container').find_all('div', class_='tgla7-news')
+    if video_tgdigital:
+        get_rows_video_tgdigital(video_tgdigital)
+        pagenext(html.find('li', class_='pager-next').find('a'))
 
     xbmcplugin.setContent(G.PLUGIN_HANDLE, 'episodes')
     xbmcplugin.endOfDirectory(handle=G.PLUGIN_HANDLE, succeeded=True)
-
-
-def first_video(first, titolo, filtro):
-    # xbmc.log('FILTRO FIRST: '+ titolo + str(filtro), xbmc.LOGINFO)
-    if filtro:
-        # xbmc.log('FILTRO TRUE', xbmc.LOGINFO)
-        thumblink = first.find('div', class_='holder-bg lozad').get('data-background-image')
-        if thumblink.startswith('//'):
-            thumb = 'https:' + thumblink
-        else:
-            thumb = thumblink
-        # xbmc.log('THUMB 1------: '+str(thumb),xbmc.LOGINFO)
-        data_orig = first.find('div', class_='scritta_ultima').text.strip()
-        data = '[I] - (' + data_orig.replace('/', '.') + ')[/I]'
-        try:
-            plot = first.find('div', class_='occhiello').text.strip()
-        except Exception as e:
-            e = sys.exc_info()[0]
-            xbmc.log('EXCEP PLOT1: ' + str(e), xbmc.LOGINFO)
-            plot = ""
-        link = G.URL_BASE + first.find('a').get('href')
-        liStyle = xbmcgui.ListItem(titolo + data, offscreen=True)
-        liStyle.setArt({'thumb': thumb, 'fanart': G.FANART_PATH})
-        liStyle.setInfo('video', {'plot': plot})
-        add_directory_item_nodup({"mode": G.MODE, "play": link, "titolo": titolo + data, "thumb": thumb, "plot": plot}, liStyle, titolo + data, folder=False)
-
-
-def video_list(div, titolo, filtro):
-    if filtro:
-        thumblink = div.find('div', class_='bg-img lozad').get('data-background-image')
-        if thumblink.startswith('//'):
-            thumb = 'https:' + thumblink
-        else:
-            thumb = thumblink
-        # xbmc.log('THUMB 2------: '+str(thumb),xbmc.LOGINFO)
-        # subdata=div.find('a').get('href')
-        # data='[I] - ('+subdata[24:34]+')[/I]'
-        try:
-            data_orig = div.find('div', class_='data').text.strip()
-            data = '[I] - (' + data_orig.replace('/', '.') + ')[/I]'
-        except Exception as e:
-            e = sys.exc_info()[0]
-            xbmc.log('MANCA DATA: ' + str(e), xbmc.LOGINFO)
-            data = ""
-        plot = ''
-        link = G.URL_BASE + div.find('a').get('href')
-        # xbmc.log('TEST------: '+str(data),xbmc.LOGINFO)
-        liStyle = xbmcgui.ListItem(titolo + data, offscreen=True)
-        liStyle.setArt({'thumb': thumb, 'fanart': G.FANART_PATH})
-        liStyle.setInfo('video', {'plot': plot})
-        add_directory_item_nodup({"mode": G.MODE, "play": link, "titolo": titolo + data, "thumb": thumb, "plot": plot}, liStyle, titolo + data, folder=False)
-
-
-def get_rows_video(video):
-    for div in video:
-        titolo = div.find('div', class_='title').text.strip()
-        video_list(div, titolo, True)
 
 
 def get_rows_video_tgdigital(video):
@@ -919,56 +691,6 @@ def get_rows_video_tgdigital(video):
         liStyle.setArt({'thumb': thumb, 'fanart': G.FANART_PATH})
         liStyle.setInfo('video', {'plot': plot})
         add_directory_item_nodup({"mode": G.MODE, "play": link, "titolo": titolo, "thumb": thumb, "plot": plot}, liStyle, folder=False)
-
-
-def get_rows_video_landpage_preview(video):
-    #xbmc.log('TEST-----: '+str(video),xbmc.LOGINFO)
-    titolo = video.find('div', class_='title_puntata').text.strip()
-    data = '[I] - (' + video.find('div', class_='scritta_ultima').text.strip() + ')[/I]'
-    thumblink = video.find('div', class_='holder-bg lozad arrow-play').get('data-background-image')
-    #thumblink = video.find('div', class_='holder-bg lozad').get('data-background-image')
-
-    plot = ""
-    if thumblink.startswith('//'):
-        thumb = 'https:' + thumblink
-    else:
-        thumb = thumblink
-    try:
-        occhiello = video.find('div', class_='occhiello')
-        plot = occhiello.text.strip() if occhiello else ""
-    except Exception as e:
-        e = sys.exc_info()[0]
-        xbmc.log('EXCEP PLOT2: ' + str(e), xbmc.LOGINFO)
-        try:
-            plot = video.find('div', class_='title_puntata').text.strip()
-        except Exception as ee:
-            ee = sys.exc_info()[0]
-            xbmc.log('EXCEP TITLE_PUNTATA: ' + str(ee), xbmc.LOGINFO)
-            plot = ""
-    link = G.URL_BASE + video.find('a').get('href')
-    liStyle = xbmcgui.ListItem(titolo + data, offscreen=True)
-    liStyle.setArt({'thumb': thumb, 'fanart': G.FANART_PATH})
-    liStyle.setInfo('video', {'plot': plot})
-    add_directory_item_nodup({"mode": G.MODE, "play": link, "titolo": titolo + data, "thumb": thumb, "plot": plot}, liStyle, titolo + data, folder=False)
-
-
-def get_rows_video_landpage(video):
-    # xbmc.log('VIDEO-----: '+str(video),xbmc.LOGINFO)
-    for div in video:
-        titolo = div.find('div', class_='occhiello').text.strip()
-        # xbmc.log('TITOLO-----: '+str(titolo),xbmc.LOGINFO)
-        data = '[I] - (' + div.find('div', class_='data').text.strip() + ')[/I]'
-        thumblink = div.find('div', class_='bg-img lozad').get('data-background-image')
-        if thumblink.startswith('//'):
-            thumb = 'https:' + thumblink
-        else:
-            thumb = thumblink
-        plot = ""
-        link = G.URL_BASE + div.a.get('href').strip()
-        liStyle = xbmcgui.ListItem(titolo + data, offscreen=True)
-        liStyle.setArt({'thumb': thumb, 'fanart': G.FANART_PATH})
-        liStyle.setInfo('video', {'plot': plot})
-        add_directory_item_nodup({"mode": G.MODE, "play": link, "titolo": titolo + data, "thumb": thumb, "plot": plot}, liStyle, titolo + data, folder=False)
 
 
 def pagenext(pagenb):
@@ -988,13 +710,10 @@ def run(argv):
         G.PAGENUM = int(G.PARAMS.get("page", ""))
 
     if G.MODE == "diretta_la7":
-        play_dirette(G.URL_LIVE_LA7, True)
+        play_dirette(G.URL_LIVE_LA7)
 
     elif G.MODE == "diretta_la7cinema":
-        play_dirette(G.URL_LIVE_LA7CINEMA, True)
-
-    elif G.MODE == "diretta_la7eventi":
-        play_dirette(G.URL_LIVE_LA7EVENTI, True)
+        play_dirette(G.URL_LIVE_LA7CINEMA)
 
     elif G.MODE == "rivedi_la7":
         if G.PLAY == "":
@@ -1003,7 +722,7 @@ def run(argv):
             else:
                 rivedi_giorno(G.URL_RIVEDILA7)
         else:
-            play_video(G.PLAY, False)
+            play_video(G.PLAY)
 
     elif G.MODE == "rivedi_la7cinema":
         if G.PLAY == "":
@@ -1012,7 +731,7 @@ def run(argv):
             else:
                 rivedi_giorno(G.URL_RIVEDILA7CINEMA)
         else:
-            play_video(G.PLAY, False)
+            play_video(G.PLAY)
 
     elif G.MODE == "tg_meteo":
         if G.PLAY == "":
@@ -1021,7 +740,7 @@ def run(argv):
             else:
                 video_programma()
         else:
-            play_video(G.PLAY, False)
+            play_video(G.PLAY)
 
     elif G.MODE == "tutti_programmi":
         if G.PLAY == "":
@@ -1030,16 +749,19 @@ def run(argv):
             else:
                 video_programma()
         else:
-            play_video(G.PLAY, False)
+            play_video(G.PLAY)
 
-    elif G.MODE == "la7_prime":
+    elif G.MODE == "film":
         if G.PLAY == "":
-            if G.LINK == "":
-                programmi_la7prime()
-            else:
-                video_programma()
+            video_film_la7play()
         else:
-            play_video(G.PLAY, False)
+            play_video(G.PLAY)
+
+    elif G.MODE == "documentari":
+        if G.PLAY == "":
+            documentari()
+        else:
+            play_video(G.PLAY)
 
     elif G.MODE == "podcast":
         if G.PLAY == "":
@@ -1054,8 +776,7 @@ def run(argv):
         if G.PLAY == "":
             cerca_la7()
         else:
-            xbmcgui.Window(10000).setProperty('la7_video_in_corso', '1')
-            play_video(G.PLAY, False)
+            play_video(G.PLAY)
 
     else:
         show_root_menu()
