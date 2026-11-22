@@ -18,7 +18,7 @@
     <platform>all</platform>
     <license>GPL-3.0-only</license>
     <forum>https://forum.kodi.tv/showthread.php?tid=331064</forum>
-    <website>https://www.la7.it</website>
+    <website>https://www.la7play.it</website>
     <email>luivit39@gmail.com, speednpower@gmail.com</email>
     <source>https://github.com/luivit/plugin.video.rivedila7</source>
     <assets>
@@ -46,27 +46,6 @@
 7.2.0 (2026-10-29) (thanks @fabpolli)
 - Migration to the new la7play.it site (Live, Replay, Programs, Movies, News &amp; Weather)
 - Search function adapted to la7play.it
-
-7.1.0 (2026-10-08)
-- Added Search function
-- Fix Personalities biography
-- LA7 Meteo replaced with Omnibus Meteo in the News and Weather section
-
-7.0.0 (2025-10-23)
-- LA7d channel replaced with the new LA7 Cinema
-- New channel LA7 Eventi
-- Review function of the new LA7 Cinema channel
-- Added Tutti i Film page in the La7 Prime section
-- TG La7d replaced with TG Digital in the News and Weather section
-- Omnibus News replaced with Edicola in the News and Weather section
-- Protagonist section replaced with Personalities section
-
-6.3.0 (2025-05-11)
-- fix Programs title and added Config for manual added programs (thanks @24mu13)
-- patch text not found (thanks @lpuglia)
-
-6.2.1 (2024-05-09)
-- Solved program cataloging (thanks @fabpolli)
     </news>
   </extension>
 </addon>
