@@ -2,13 +2,10 @@
 __pycache__/
 *.py[cod]
 *$py.class
-
-# C extensions
 *.so
 
 # Distribution / packaging
 .Python
-env/
 build/
 develop-eggs/
 dist/
@@ -17,107 +14,75 @@ eggs/
 .eggs/
 parts/
 sdist/
-report/
 var/
 wheels/
+share/python-wheels/
 *.egg-info/
 .installed.cfg
 *.egg
-Changelog.md
-Authors.md
-node_modules/
-package-lock.json
-# PyInstaller
-#  Usually these files are written by a python script from a template
-#  before PyInstaller builds the exe, so as to inject date/other infos into it.
-*.manifest
-*.spec
+MANIFEST
 
-# Installer logs
-pip-log.txt
-pip-delete-this-directory.txt
+# Virtual environments and environment variables
+.env
+.venv
+env/
+venv/
+ENV/
+env.bak/
+venv.bak/
+.python-version
 
-# Unit test / coverage reports
+# Unit tests / coverage / linters & type checkers
 htmlcov/
 .tox/
+.nox/
 .coverage
-coverage/
-coverage.*
+.coverage.*
 .cache
 nosetests.xml
 coverage.xml
 *.cover
+*.py,cover
 .hypothesis/
 .pytest_cache/
+cover/
+.mypy_cache/
+.dmypy.json
+dmypy.json
+.pyre/
+.pytype/
+.ruff_cache/
 
-# Translations
+# Compiled translations and templates
 *.mo
 *.pot
 
-# Django stuff:
+# Logs & temporary files
 *.log
-local_settings.py
+*~
+*.bak
+*.swp
+*.swo
 
-# Flask stuff:
-instance/
-.webassets-cache
+# OS-generated files (macOS / Windows)
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
 
-# Scrapy stuff:
-.scrapy
-
-# Sphinx documentation
-_build/
-
-# PyBuilder
-target/
-
-# Jupyter Notebook
-.ipynb_checkpoints
-
-# pyenv
-.python-version
-
-# celery beat schedule file
-celerybeat-schedule
-
-# SageMath parsed files
-*.sage.py
-
-# dotenv
-.env
-
-# virtualenv
-.venv
-venv/
-ENV/
-
-# Spyder project settings
-.spyderproject
-.spyproject
-
-# Rope project settings
-.ropeproject
-
-# mkdocs documentation
-/site
-
-# mypy
-.mypy_cache/
-
-# PyCharm
-.idea
-
-# Visual Studio Code
-.vscode
-
-# Visual Studio
+# Editors & IDEs
+.idea/
+.vscode/
 *.pyproj
 *.sln
 .vs/
+*.sublime-project
+*.sublime-workspace
 
-# Packages
+# Kodi add-on packages & checker logs
 *.zip
-
-# Logs
 kodi-addon-checker-report.log
 kodi-addon-checker.log
