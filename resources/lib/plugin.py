@@ -19,6 +19,8 @@ import xbmcplugin
 from bs4 import BeautifulSoup
 from resources.lib.globals import G
 
+HTTP_TIMEOUT = 15
+
 
 def show_root_menu():
     """ Show the plugin root menu """
@@ -75,7 +77,7 @@ def add_directory_item_nodup(parameters, li, title='', folder=True, is_live=Fals
 
 def get_html(url):
     req = Request(url, headers={'user-agent': G.HEADERS_SET['user-agent']})
-    return urlopen(req).read().decode(errors='replace')
+    return urlopen(req, timeout=HTTP_TIMEOUT).read().decode(errors='replace')
 
 
 def next_flight_data(html):
@@ -127,7 +129,7 @@ def titolo_in_onda(url_guida):
                 if inizio <= adesso < inizio + int(programma['durata']):
                     return programma['titolo']
     except Exception as e:
-        xbmc.log('EXCEP TITOLO IN ONDA: ' + str(e), xbmc.LOGINFO)
+        xbmc.log('EXCEP TITOLO IN ONDA: ' + str(e), xbmc.LOGWARNING)
     return ''
 
 
@@ -140,7 +142,7 @@ def get_drm_token(endpoint, content_id, content_type):
         'referer': G.HEADERS_SET['referer'],
     }
     params = urllib.parse.urlencode({'id': content_id, 'contentType': content_type, 'v': str(int(time.time() * 1000))})
-    response = json.loads(urlopen(Request((endpoint or G.URL_DRM_TOKEN) + '?' + params, headers=headers_tok)).read().decode())
+    response = json.loads(urlopen(Request((endpoint or G.URL_DRM_TOKEN) + '?' + params, headers=headers_tok), timeout=HTTP_TIMEOUT).read().decode())
     return response.get('preAuthToken') or response.get('token') or response.get('auth')
 
 
@@ -178,7 +180,7 @@ def play_drm(mpdurl, pre_auth_token, titolo='', plot=''):
 
 
 def play_dirette(url):
-    xbmc.log('PLAY DIRETTE', xbmc.LOGINFO)
+    xbmc.log('PLAY DIRETTE', xbmc.LOGDEBUG)
     #xbmc.log('PAGE DIRETTE-----: '+str(url),xbmc.LOGINFO)
 
     try:
@@ -187,7 +189,7 @@ def play_dirette(url):
         mpdurl = json_string(player, 'mainLiveUrl').split('|')[0].strip()
         pre_auth_token = get_drm_token(json_string(player, 'drmTokenEndpoint'), json_string(player, 'drmContentId'), 'LIVE')
     except Exception as e:
-        xbmc.log('EXCEP DIRETTA: ' + str(e), xbmc.LOGINFO)
+        xbmc.log('EXCEP DIRETTA: ' + str(e), xbmc.LOGWARNING)
         mpdurl = ''
         pre_auth_token = ''
     #xbmc.log('URL VIDEO MPD-----: '+str(mpdurl),xbmc.LOGINFO)
@@ -241,10 +243,10 @@ def descrizione_pagina(html):
 
 
 def play_video(page_video):
-    xbmc.log('PLAY VIDEO', xbmc.LOGINFO)
+    xbmc.log('PLAY VIDEO', xbmc.LOGDEBUG)
 
     req = Request(page_video, headers={'user-agent': G.HEADERS_SET['user-agent']})
-    html = urlopen(req).read().decode('utf-8', errors='ignore')
+    html = urlopen(req, timeout=HTTP_TIMEOUT).read().decode('utf-8', errors='ignore')
     if not G.PLOT:
         G.PLOT = descrizione_pagina(html)
     if 'self.__next_f.push' in html:
@@ -266,7 +268,7 @@ def play_video(page_video):
         listitem.setArt({'thumb': G.THUMB})
     listitem.setInfo('video', {'plot': G.PLOT})
     if link_video == '':
-        xbmc.log('RivediLA7: NO VIDEO LINK', xbmc.LOGINFO)
+        xbmc.log('RivediLA7: NO VIDEO LINK', xbmc.LOGWARNING)
         xbmcgui.Dialog().ok(G.PLUGIN_NAME, G.LANGUAGE(32005))
         xbmcplugin.setResolvedUrl(G.PLUGIN_HANDLE, False, listitem)
         return
@@ -325,7 +327,7 @@ def gql_query(query_hash, variables=None, base=None):
         js = json.dumps(variables, sort_keys=True, separators=(',', ':'), ensure_ascii=False)
         url += '/' + base64.urlsafe_b64encode(js.encode('utf8')).decode().rstrip('=')
     req = Request(url, headers={'user-agent': G.HEADERS_SET['user-agent'], 'accept': 'application/json'})
-    return json.loads(urlopen(req).read().decode()).get('data') or {}
+    return json.loads(urlopen(req, timeout=HTTP_TIMEOUT).read().decode()).get('data') or {}
 
 
 def programmi_lettera():
@@ -372,6 +374,7 @@ def podcast_serie():
         liStyle.setInfo('video', {'plot': (serie.get('description') or '').strip()})
         add_directory_item_nodup({"mode": G.MODE, "link": apple.group(1)}, liStyle, titolo)
 
+    xbmcplugin.setContent(G.PLUGIN_HANDLE, 'tvshows')
     xbmcplugin.endOfDirectory(handle=G.PLUGIN_HANDLE, succeeded=True)
 
 
@@ -384,7 +387,7 @@ def podcast_leggi_feed(apple_id):
     thumb_serie = ''
     n = 0
     req = Request(feed, headers={'user-agent': G.HEADERS_SET['user-agent']})
-    with urlopen(req) as response:
+    with urlopen(req, timeout=HTTP_TIMEOUT) as response:
         for _, elem in ET.iterparse(response):
             if elem.tag == itunes + 'image' and not thumb_serie:
                 thumb_serie = elem.get('href') or ''
@@ -412,7 +415,7 @@ def podcast_episodi():
     try:
         episodi, altre_pagine = podcast_leggi_feed(G.LINK)
     except Exception as e:
-        xbmc.log('EXCEP PODCAST: ' + str(e), xbmc.LOGINFO)
+        xbmc.log('EXCEP PODCAST: ' + str(e), xbmc.LOGWARNING)
         xbmcgui.Dialog().ok(G.PLUGIN_NAME, G.LANGUAGE(32005))
         xbmcplugin.endOfDirectory(handle=G.PLUGIN_HANDLE, succeeded=False)
         return
@@ -563,7 +566,7 @@ def video_programma_la7play():
             continue
         titolo = (puntata.get('title') or '').strip()
         timestamp = (puntata.get('dataMessaInOnda') or puntata.get('created') or {}).get('timestamp')
-        data_puntata = '[I] - (' + time.strftime('%d.%m.%Y %H:%M', time.localtime(timestamp)) + ')[/I]' if timestamp else ''
+        data_puntata = '[I] - (' + time.strftime('%d.%m.%Y', time.localtime(timestamp)) + ')[/I]' if timestamp else ''
         video = puntata.get('uploadVideo') or {}
         thumb = (video.get('thumbnailDefault') or {}).get('url') or video.get('cf_thumbnail_url') or ''
         link = G.URL_BASE_LA7PLAY + puntata['path']
@@ -668,7 +671,7 @@ def video_programma():
 
     # TG DIGITAL (tg.la7.it, pagine HTML)
     req = Request(G.LINK + str(G.PAGENUM), headers={'user-agent': G.HEADERS_SET['user-agent']})
-    html = BeautifulSoup(urlopen(req), 'html.parser')
+    html = BeautifulSoup(urlopen(req, timeout=HTTP_TIMEOUT), 'html.parser')
     video_tgdigital = html.find('div', class_='article-container').find_all('div', class_='tgla7-news')
     if video_tgdigital:
         get_rows_video_tgdigital(video_tgdigital)
