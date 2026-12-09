@@ -53,12 +53,12 @@ def show_root_menu():
     add_directory_item_nodup({"mode": "podcast"}, li_style)
     li_style = xbmcgui.ListItem('[B]' + G.LANGUAGE(32012) + '[/B]', offscreen=True)
     li_style.setArt({'thumb': os.path.join(G.THUMB_PATH, 'cerca.jpg'), 'fanart': G.FANART_PATH})
-    add_directory_item_nodup({"mode": "cerca_la7"}, li_style, folder=False)
+    add_directory_item_nodup({"mode": "cerca_la7"}, li_style, folder=False, playable=False)
 
     xbmcplugin.endOfDirectory(handle=G.PLUGIN_HANDLE, succeeded=True)
 
 
-def add_directory_item_nodup(parameters, li, title='', folder=True, is_live=False):
+def add_directory_item_nodup(parameters, li, title='', folder=True, is_live=False, playable=True):
     if not title:
         title = G.TITOLO
     if title in G.LIST_PROGRAMMI:
@@ -69,8 +69,7 @@ def add_directory_item_nodup(parameters, li, title='', folder=True, is_live=Fals
         if is_live:
             url += '&_l=.pvr'  # disabilita per le dirette la richiesta di riprendere il video dall'ultima volta
         # xbmc.log('LIST------: '+str(url),xbmc.LOGINFO)
-        if not folder:
-            li.setInfo('video', {})
+        if not folder and playable:
             li.setProperty('isPlayable', 'true')
         return xbmcplugin.addDirectoryItem(handle=G.PLUGIN_HANDLE, url=url, listitem=li, isFolder=folder)
 
@@ -488,7 +487,6 @@ def cerca_la7():
     if not testo:
         tastiera = xbmcgui.Dialog()
         testo = tastiera.input(G.LANGUAGE(32015), type=xbmcgui.INPUT_ALPHANUM)
-        xbmcplugin.setResolvedUrl(G.PLUGIN_HANDLE, False, xbmcgui.ListItem(offscreen=True))  # niente da riprodurre
         if testo:
             xbmc.executebuiltin('Container.Update(%s)' % (G.PLUGIN_URL + '?' + urllib.parse.urlencode({'mode': 'cerca_la7', 'link': testo})))
         return
@@ -512,7 +510,8 @@ def cerca_la7():
     if not hits:
         xbmcgui.Dialog().notification(G.LANGUAGE(32012), G.LANGUAGE(32016), xbmcgui.NOTIFICATION_INFO, 3000)
         xbmcplugin.endOfDirectory(handle=G.PLUGIN_HANDLE, succeeded=False)
-        xbmc.executebuiltin('RunPlugin(%s)' % (G.PLUGIN_URL + '?mode=cerca_la7'))
+        if G.PAGENUM == 0:
+            xbmc.executebuiltin('RunPlugin(%s)' % (G.PLUGIN_URL + '?mode=cerca_la7'))
         return
 
     for hit in hits:
@@ -549,7 +548,7 @@ def cerca_la7():
             liStyle.setArt({'thumb': thumb, 'poster': thumb})
         liStyle.setArt({'fanart': G.FANART_PATH})
 
-        add_directory_item_nodup({"mode": "cerca_la7", "play": G.URL_BASE_LA7PLAY + hit['url']}, liStyle, label, folder=False)
+        add_directory_item_nodup({"mode": "cerca_la7", "play": G.URL_BASE_LA7PLAY + hit['url'], "titolo": label, "thumb": thumb}, liStyle, label, folder=False)
 
     pagenext(altre_pagine)
     xbmcplugin.setContent(G.PLUGIN_HANDLE, 'episodes')
