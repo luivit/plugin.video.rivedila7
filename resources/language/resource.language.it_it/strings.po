@@ -79,3 +79,11 @@ msgstr "Senza titolo"
 msgctxt "#32020"
 msgid "Documentaries"
 msgstr "Documentari"
+
+msgctxt "#32021"
+msgid "Film and Doc"
+msgstr "Film e documentari"
+
+msgctxt "#32022"
+msgid "Videos"
+msgstr "Video"
