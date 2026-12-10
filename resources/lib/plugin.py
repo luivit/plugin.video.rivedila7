@@ -492,19 +492,22 @@ def cerca_la7():
         return
 
     # API di ricerca di la7play.it: i programmi solo nella prima pagina, i video paginati a 20 alla volta
-    hits, altre_pagine = [], False
+    gruppi, altre_pagine = {'property': [], 'film': [], 'video': []}, False
     try:
-        for tipo in (('property', 'video') if G.PAGENUM == 0 else ('video',)):
+        for tipo in (('property', 'video', 'film') if G.PAGENUM == 0 else ('video', 'film')):
             data = gql_query(G.GQL_SEARCH, {'q': testo, 'page': G.PAGENUM + 1, 'pageSize': 20, 'filters': {'contentTypes': [tipo]}}, G.URL_GQL_SEARCH).get('siteSearch') or {}
             for group in data.get('groups') or []:
                 if group.get('contentType') == tipo:
-                    hits += group.get('hits') or []
+                    gruppi[tipo] += group.get('hits') or []
             if tipo == 'video':
                 altre_pagine = data.get('page', 1) < data.get('totalPages', 1)
     except Exception as e:
         xbmc.log(f'ERRORE RICERCA LA7: {str(e)}', xbmc.LOGERROR)
         xbmcplugin.endOfDirectory(handle=G.PLUGIN_HANDLE, succeeded=False)
         return
+
+    # ordine come sul sito: programmi, film e documentari, video
+    hits = [hit for tipo in ('property', 'film', 'video') for hit in gruppi[tipo]]
 
     # Se non trova risultati: notifica, torna indietro e rilancia la voce "Cerca" (riapre la tastiera)
     if not hits:
@@ -514,9 +517,16 @@ def cerca_la7():
             xbmc.executebuiltin('RunPlugin(%s)' % (G.PLUGIN_URL + '?mode=cerca_la7'))
         return
 
+    # intestazione di sezione: il clic ricarica la ricerca dalla prima pagina
+    intestazioni = {'property': 32006, 'film': 32021, 'video': 32022}
+    precedente = None
     for hit in hits:
         if not hit.get('url'):
             continue
+        if hit.get('contentType') != precedente:
+            precedente = hit.get('contentType')
+            intestazione = xbmcgui.ListItem('[COLOR FF87CEFA][B]' + G.LANGUAGE(intestazioni[precedente]) + '[/B][/COLOR]', offscreen=True)
+            xbmcplugin.addDirectoryItem(handle=G.PLUGIN_HANDLE, url=G.PLUGIN_URL + '?' + urllib.parse.urlencode({'mode': 'cerca_la7', 'link': testo}), listitem=intestazione, isFolder=False)
         titolo = (hit.get('title') or '').strip() or G.LANGUAGE(32017)
         thumb = hit.get('imageUrl') or ''
         plot = (hit.get('excerpt') or '').strip()
@@ -534,9 +544,11 @@ def cerca_la7():
         data_str = ''
         if hit.get('publishedAt'):
             data_str = '.'.join(reversed(hit['publishedAt'][:10].split('-')))
-        label = f"[{data_str}] {titolo}" if data_str else titolo
+        label = titolo
         if programma and programma.lower() not in titolo.lower():
             label += ' - ' + programma
+        if data_str:
+            label += '[I] - (' + data_str + ')[/I]'
 
         liStyle = xbmcgui.ListItem(label, offscreen=True)
         video_info_tag = liStyle.getVideoInfoTag()
